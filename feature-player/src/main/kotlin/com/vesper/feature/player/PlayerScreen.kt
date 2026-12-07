@@ -2,6 +2,10 @@ package com.vesper.feature.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.Surface
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.media3.common.util.UnstableApi
 import com.vesper.core.design.components.PosterArtwork
 import com.vesper.core.design.components.TvActionButton
 import com.vesper.core.design.theme.VesperPalette
+import com.vesper.core.design.theme.VesperType
 import com.vesper.core.player.PlaybackRequest
 import com.vesper.core.player.PlaybackSnapshot
 import com.vesper.core.player.TrackOption
@@ -108,7 +110,7 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "LOCAL PLAYBACK TEST",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = VesperType.labelSmall,
                     color = VesperPalette.Accent,
                 )
             }
@@ -119,12 +121,12 @@ fun PlayerScreen(
             ) {
                 Text(
                     text = playback.title.ifBlank { request.title },
-                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
+                    style = VesperType.headlineLarge.copy(fontSize = 34.sp),
                     color = VesperPalette.TextPrimary,
                 )
                 Text(
                     text = playback.subtitle.ifBlank { "Generated local audio · no network required" },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = VesperType.bodyMedium,
                     color = VesperPalette.TextSecondary,
                 )
                 when {
@@ -142,9 +144,9 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(formatTime(playback.positionMs), color = VesperPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text(formatTime(playback.positionMs), color = VesperPalette.TextSecondary, style = VesperType.labelLarge)
                     Spacer(Modifier.weight(1f))
-                    Text(formatTime(playback.durationMs), color = VesperPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text(formatTime(playback.durationMs), color = VesperPalette.TextSecondary, style = VesperType.labelLarge)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -203,23 +205,12 @@ private fun VideoSurface(viewModel: PlayerViewModel) {
 private fun SeekBar(snapshot: PlaybackSnapshot, viewModel: PlayerViewModel) {
     var focused by remember { mutableStateOf(false) }
     val duration = snapshot.durationMs
-    val value = if (duration > 0L) {
-        (snapshot.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    Slider(
-        value = value,
-        onValueChange = { fraction ->
-            if (duration > 0L) viewModel.seekTo((fraction * duration).toLong())
-        },
-        enabled = duration > 0L,
-        valueRange = 0f..1f,
-        modifier = Modifier
-            .fillMaxWidth()
+    val value = if (duration > 0L) (snapshot.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    Box(
+        modifier = Modifier.fillMaxWidth().height(30.dp)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (event.type != KeyEventType.KeyDown || duration <= 0L) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionLeft -> { viewModel.seekBy(-10_000L); true }
                     Key.DirectionRight -> { viewModel.seekBy(10_000L); true }
@@ -227,19 +218,16 @@ private fun SeekBar(snapshot: PlaybackSnapshot, viewModel: PlayerViewModel) {
                 }
             }
             .focusable(enabled = duration > 0L)
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) VesperPalette.Focus else Color.Transparent,
-                shape = RoundedCornerShape(20.dp),
-            ),
-        colors = SliderDefaults.colors(
-            thumbColor = VesperPalette.Accent,
-            activeTrackColor = VesperPalette.Accent,
-            inactiveTrackColor = Color(0x668B959F),
-            disabledThumbColor = VesperPalette.TextSecondary,
-            disabledActiveTrackColor = VesperPalette.TextSecondary,
-        ),
-    )
+            .border(if (focused) 2.dp else 1.dp, if (focused) VesperPalette.Focus else Color.Transparent, RoundedCornerShape(18.dp))
+            .padding(horizontal = 3.dp, vertical = 10.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0x668B8585), CircleShape))
+        Box(Modifier.fillMaxWidth(value).height(5.dp).background(VesperPalette.Accent, CircleShape))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(value).padding(start = 0.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.width(13.dp).height(13.dp).background(VesperPalette.Accent, CircleShape).border(2.dp, Color.White, CircleShape))
+        }
+    }
 }
 
 private sealed interface TrackDialogState {
@@ -275,7 +263,7 @@ private fun TrackChooserDialog(
             ) {
                 Text(
                     text = if (isSubtitleMenu) "Subtitles" else "Audio track",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = VesperType.headlineLarge,
                 )
                 if (isSubtitleMenu) {
                     TvActionButton(

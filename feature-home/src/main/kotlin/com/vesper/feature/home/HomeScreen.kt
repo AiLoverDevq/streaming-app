@@ -30,9 +30,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.Surface
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vesper.core.design.components.PosterArtwork
 import com.vesper.core.design.components.TvActionButton
 import com.vesper.core.design.theme.VesperPalette
+import com.vesper.core.design.theme.VesperType
 import com.vesper.core.model.MediaItem
 import com.vesper.core.model.MediaSection
 import com.vesper.core.model.ProfileSummary
@@ -87,7 +87,7 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Text("The local library could not be opened", style = MaterialTheme.typography.titleLarge)
+                Text("The local library could not be opened", style = VesperType.titleLarge)
                 Text(state.message, color = VesperPalette.TextSecondary)
                 TvActionButton(text = "Try again", onClick = viewModel::retry, primary = true)
             }
@@ -136,13 +136,13 @@ private fun HomeContent(
     onOpenDetails: (MediaItem) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
-    val heroHeight = (configuration.screenHeightDp.dp * 0.39f).coerceIn(248.dp, 310.dp)
-    val cardWidth = if (configuration.screenWidthDp >= 1400) 178.dp else 166.dp
+    val heroHeight = (configuration.screenHeightDp.dp * 0.43f).coerceIn(300.dp, 390.dp)
+    val cardWidth = if (configuration.screenWidthDp >= 1400) 202.dp else 184.dp
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 64.dp, end = 64.dp, top = 20.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = PaddingValues(start = 58.dp, end = 58.dp, top = 18.dp, bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         item(key = "header") {
             HomeHeader(profile = selectedProfile, onOpenProfiles = onOpenProfiles)
@@ -176,6 +176,13 @@ private fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VesperBrand()
+        Spacer(Modifier.width(54.dp))
+        Box(modifier = Modifier.padding(horizontal = 2.dp).height(38.dp), contentAlignment = Alignment.Center) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("HOME", style = VesperType.labelSmall, color = VesperPalette.TextPrimary)
+                Box(Modifier.width(30.dp).height(3.dp).clip(CircleShape).background(VesperPalette.Accent))
+            }
+        }
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.width(24.dp))
         TvActionButton(
@@ -193,18 +200,18 @@ private fun VesperBrand() {
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFB6F1E0), Color(0xFF3C8D8B)))),
+                .background(Brush.linearGradient(listOf(Color(0xFFFFA18E), Color(0xFFB8443B)))),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(23.dp)) {
                 val center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.5f)
-                drawCircle(Color(0xFF09201E), radius = size.minDimension * 0.42f, center = center, style = Stroke(width = size.minDimension * 0.11f))
-                drawCircle(Color(0xFF09201E), radius = size.minDimension * 0.09f, center = center)
+                drawCircle(Color(0xFF28100D), radius = size.minDimension * 0.42f, center = center, style = Stroke(width = size.minDimension * 0.11f))
+                drawCircle(Color(0xFF28100D), radius = size.minDimension * 0.09f, center = center)
             }
         }
         Text(
             text = "VESPER",
-            style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 2.6.sp, fontWeight = FontWeight.SemiBold),
+            style = VesperType.titleLarge.copy(letterSpacing = 2.6.sp, fontWeight = FontWeight.SemiBold),
             color = VesperPalette.TextPrimary,
         )
     }
@@ -221,12 +228,12 @@ private fun FeatureSpotlight(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(22.dp)),
+            .clip(RoundedCornerShape(14.dp)),
     ) {
         PosterArtwork(
             style = item.artworkStyle,
             modifier = Modifier.fillMaxSize(),
-            cornerRadius = 22.dp,
+            cornerRadius = 14.dp,
         )
         Box(
             modifier = Modifier
@@ -249,19 +256,19 @@ private fun FeatureSpotlight(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(0.73f)
-                .padding(start = 34.dp, top = 16.dp, bottom = 16.dp, end = 10.dp),
+                .padding(start = 42.dp, top = 22.dp, bottom = 22.dp, end = 10.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 38.sp, lineHeight = 42.sp),
+                style = VesperType.displayLarge.copy(fontSize = 46.sp, lineHeight = 50.sp),
                 color = VesperPalette.TextPrimary,
                 maxLines = 2,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = item.tagline,
-                style = MaterialTheme.typography.bodyMedium,
+                style = VesperType.bodyMedium,
                 color = VesperPalette.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -269,7 +276,7 @@ private fun FeatureSpotlight(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}",
-                style = MaterialTheme.typography.labelSmall,
+                style = VesperType.labelSmall,
                 color = VesperPalette.TextPrimary.copy(alpha = 0.86f),
             )
             Spacer(Modifier.height(12.dp))
@@ -295,7 +302,7 @@ private fun MediaCarousel(
     Column {
         Text(
             text = section.title,
-            style = MaterialTheme.typography.titleLarge,
+            style = VesperType.titleLarge,
             color = VesperPalette.TextPrimary,
             modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
         )
@@ -359,7 +366,7 @@ private fun ContinueWatchingFeature(
             ) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = VesperType.headlineMedium,
                     color = VesperPalette.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -367,7 +374,7 @@ private fun ContinueWatchingFeature(
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = item.tagline,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = VesperType.bodyMedium,
                     color = VesperPalette.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -388,7 +395,7 @@ private fun ContinueWatchingFeature(
                     }
                     Text(
                         text = "${item.year}  ·  ${item.durationMinutes} min",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = VesperType.labelSmall,
                         color = VesperPalette.TextSecondary,
                     )
                 }
@@ -408,7 +415,7 @@ private fun PosterCard(
     width: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(12.dp)
     val requester = remember(item.id) { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val focusScale by animateFloatAsState(
@@ -419,7 +426,7 @@ private fun PosterCard(
     Box(
         modifier = Modifier
             .width(width)
-            .height(224.dp)
+            .height(258.dp)
             .onFocusChanged { state -> focused = state.isFocused }
             .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
             .zIndex(if (focused) 1f else 0f)
@@ -433,21 +440,21 @@ private fun PosterCard(
             )
             .background(if (focused) VesperPalette.SurfaceRaised else Color.Transparent),
     ) {
-        PosterArtwork(item.artworkStyle, modifier = Modifier.fillMaxSize(), cornerRadius = 18.dp)
+        PosterArtwork(item.artworkStyle, modifier = Modifier.fillMaxSize(), cornerRadius = 12.dp)
         Column(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                style = VesperType.titleMedium.copy(fontSize = 15.sp),
                 color = VesperPalette.TextPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "${item.year}  ·  ${item.genre}",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.25.sp),
+                style = VesperType.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.25.sp),
                 color = VesperPalette.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -487,7 +494,7 @@ private fun ProfilePickerDialog(
                 modifier = Modifier.widthIn(min = 360.dp, max = 480.dp).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Who is watching?", style = MaterialTheme.typography.headlineLarge)
+                Text("Who is watching?", style = VesperType.headlineLarge)
                 Text("Profiles are stored locally on this device.", color = VesperPalette.TextSecondary)
                 Spacer(Modifier.height(4.dp))
                 profiles.forEachIndexed { index, profile ->
@@ -532,17 +539,17 @@ private fun MediaDetailsDialog(
                     cornerRadius = 16.dp,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineLarge)
+                    Text(item.title, style = VesperType.headlineLarge)
                     Text(
                         "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = VesperType.labelLarge,
                         color = VesperPalette.Accent,
                     )
-                    Text(item.synopsis, color = VesperPalette.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(item.synopsis, color = VesperPalette.TextSecondary, style = VesperType.bodyMedium)
                     Text(
                         "Fictional browse-only artwork. The featured local sample is the only playable media in this foundation.",
                         color = VesperPalette.TextSecondary,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = VesperType.bodyMedium,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TvActionButton(
@@ -568,6 +575,6 @@ private fun BoxScope.CenterMessage(message: String) {
         text = message,
         modifier = Modifier.align(Alignment.Center),
         color = VesperPalette.TextSecondary,
-        style = MaterialTheme.typography.titleMedium,
+        style = VesperType.titleMedium,
     )
 }

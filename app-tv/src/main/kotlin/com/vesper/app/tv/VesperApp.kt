@@ -85,7 +85,7 @@ fun VesperApp(container: AppContainer) {
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.padding(32.dp),
                         ) {
-                            androidx.compose.material3.Text(
+                            androidx.compose.material.Text(
                                 "No local sample is selected.",
                                 color = VesperPalette.TextPrimary,
                             )
