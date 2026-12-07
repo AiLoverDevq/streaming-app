@@ -28,7 +28,7 @@ Launch Vesper → see a clear featured title and the start of the catalog → mo
 
 ## Proposed design direction
 
-Keep Vesper's existing deep-night palette and mint accent. Use a more compact cinematic hero, actual title/tagline/metadata from the selected item, a simple brand/profile header, separated content rails, readable poster captions, and one short focus-scale treatment on the focused poster. The reference is the hierarchy and remote-first behavior of premium streaming apps, not their logos, artwork, or copied layouts.
+Keep Vesper's existing deep-night palette and mint accent. Use a more compact cinematic hero, actual title/tagline/metadata from the selected item, a simple brand/profile header, separated content rails, a full-width resume panel when Continue watching contains a single item, readable poster captions, and one short focus-scale treatment on the focused poster. The reference is the hierarchy and remote-first behavior of premium streaming apps, not their logos, artwork, or copied layouts.
 
 ## Components and flow
 
@@ -36,6 +36,7 @@ Keep Vesper's existing deep-night palette and mint accent. Use a more compact ci
 - C-02 HomeContent: lays out header, featured item and keyed lazy rails.
 - C-03 FeatureSpotlight: shows actual media title/tagline/metadata and sample/details actions.
 - C-04 MediaCarousel / PosterCard: virtualized rail with stable item keys and local focus state.
+- C-07 ContinueWatchingFeature: full-width resume panel for a single in-progress item, avoiding an isolated poster and mostly empty rail.
 - C-05 Design system: Vesper palette, typography, poster artwork and remote-friendly action buttons.
 - C-06 RoomLibraryRepository: supplies the bundled local catalog and continue-watching state.
 
@@ -45,7 +46,7 @@ HomeScreen collects state → HomeViewModel observes the repository → RoomLibr
 
 | Requirement | Component | Task | Test |
 |---|---|---|---|
-| P-01 | C-02/C-03 | W-01 Tune hero/rail proportions and vertical rhythm | T-01 TV screenshots at launch |
+| P-01 | C-02/C-03/C-07 | W-01 Tune hero/rail proportions and render a single resume item as a full-width panel | T-01 TV screenshots at launch |
 | P-02 | C-02/C-03 | W-02 Remove non-interactive nav labels and correct hero copy | T-02 D-pad + action callback checks |
 | P-03 | C-04/C-05 | W-03 Preserve high-contrast focus ring and add restrained local focus motion | T-03 Navigate right/down/left/up and inspect screenshots |
 | P-04 | C-02/C-04 | W-04 Keep stable lazy keys and local focus-only animation | T-04 Inspect frame pacing on physical TV |

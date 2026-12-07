@@ -167,6 +167,7 @@ private fun HomeContent(
                 section = section,
                 cardWidth = cardWidth,
                 onItemClick = onOpenDetails,
+                onResume = onPlaySample,
             )
         }
     }
@@ -304,6 +305,7 @@ private fun MediaCarousel(
     section: MediaSection,
     cardWidth: androidx.compose.ui.unit.Dp,
     onItemClick: (MediaItem) -> Unit,
+    onResume: (MediaItem) -> Unit,
 ) {
     Column {
         Text(
@@ -312,6 +314,13 @@ private fun MediaCarousel(
             color = VesperPalette.TextPrimary,
             modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
         )
+        if (section.id == "continue-watching" && section.items.size == 1) {
+            ContinueWatchingFeature(
+                item = section.items.first(),
+                onResume = { onResume(section.items.first()) },
+                onDetails = { onItemClick(section.items.first()) },
+            )
+        } else {
         LazyRow(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxWidth().focusGroup(),
@@ -324,6 +333,85 @@ private fun MediaCarousel(
                     width = cardWidth,
                     onClick = { onItemClick(item) },
                 )
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingFeature(
+    item: MediaItem,
+    onResume: () -> Unit,
+    onDetails: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(188.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = VesperPalette.Surface,
+        border = BorderStroke(1.dp, VesperPalette.Divider),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.width(300.dp).fillMaxHeight()) {
+                PosterArtwork(
+                    style = item.artworkStyle,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 0.dp,
+                )
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.72f to Color(0x66080B10),
+                            1f to Color(0x99080B10),
+                        ),
+                    ),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 28.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = VesperPalette.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = item.tagline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VesperPalette.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color(0x665E6873)),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(item.progressFraction ?: 0f).height(4.dp)
+                                .background(VesperPalette.Accent),
+                        )
+                    }
+                    Text(
+                        text = "${item.year}  ·  ${item.durationMinutes} min",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VesperPalette.TextSecondary,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvActionButton(text = "Resume", onClick = onResume, primary = true)
+                    TvActionButton(text = "Details", onClick = onDetails)
+                }
             }
         }
     }
