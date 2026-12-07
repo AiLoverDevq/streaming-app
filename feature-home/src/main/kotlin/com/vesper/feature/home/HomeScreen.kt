@@ -249,36 +249,30 @@ private fun FeatureSpotlight(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(0.73f)
-                .padding(start = 38.dp, top = 28.dp, bottom = 26.dp, end = 10.dp),
+                .padding(start = 34.dp, top = 16.dp, bottom = 16.dp, end = 10.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "FEATURED FROM YOUR LIBRARY",
-                style = MaterialTheme.typography.labelSmall,
-                color = VesperPalette.Accent,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
                 text = item.title,
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 46.sp),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 38.sp, lineHeight = 42.sp),
                 color = VesperPalette.TextPrimary,
                 maxLines = 2,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = item.tagline,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = VesperPalette.TextSecondary,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}",
                 style = MaterialTheme.typography.labelSmall,
                 color = VesperPalette.TextPrimary.copy(alpha = 0.86f),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvActionButton(
                     text = "Play sample",
