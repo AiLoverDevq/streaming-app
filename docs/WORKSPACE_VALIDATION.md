@@ -16,20 +16,36 @@ Assessment of the Linux workspace on 2026-12-07 UTC. These results describe this
 | Hardware acceleration | `/dev/kvm` absent; no QEMU executable found |
 | Display | No display server/session available |
 | Permissions/package cache | Passwordless `sudo` is available, but apt indexes and cached OpenJDK packages are absent. Configured Debian package sources use `deb.debian.org`, outside this sandbox's outbound host allowlist. |
-| Dependency access | The allowed outbound hosts do not include the Gradle distribution host or Android/Google Maven repositories needed for a normal Android build. |
+| Dependency access | The allowlist does not include the Gradle distribution host or Android/Google Maven repositories required by this project. |
 
-A PyPI check found a `jdk4py` wheel bundle, but its available JDK 17 build is version 17.0.9.2 rather than a current patched JDK 17 distribution. It was not installed or treated as a suitable toolchain. No Android SDK 35/build-tools package was available from a permitted configured source. No system changes or package installation were made.
+## Installation and network attempts
+
+- `sudo -n apt-get install -y openjdk-17-jdk android-sdk android-sdk-platform-tools` was attempted and exited 100: apt reported “Unable to locate package” for all three. There are no apt package-list files or cached OpenJDK 17 `.deb` files. `apt-get update` was not run because the configured Debian mirrors are outside the sandbox's outbound allowlist.
+- The public Adoptium GitHub API reported the latest Temurin 17 release as `jdk-17.0.21.1+2`. Requesting its Linux x64 JDK asset through the allowed GitHub API returned HTTP 302 to `release-assets.githubusercontent.com`, which is not an allowed outbound host. The binary was not downloaded.
+- A PyPI `jdk4py` 17.0.9.2 wheel was downloaded and its SHA-256 matched PyPI metadata, then its contents were inspected. Despite the package label, this wheel contains `java-runtime/bin/java` but no `javac`; it is not a usable JDK, and its runtime is also substantially older than the current JDK 17 release. It was not installed or used.
+- The Android SDK command-line tools, Platform 35, Build Tools 35.0.0, and Platform Tools are distributed from Android/Google hosts not on the allowlist. The Gradle wrapper URL is `services.gradle.org`; plugin resolution/build dependencies also require hosts including Google Maven, Maven Central, and the Gradle Plugin Portal. Those hosts are unavailable to this sandbox, so installing the complete official Android toolchain or resolving the project build dependencies is not possible here.
+
+The project environment helper sets conventional `JAVA_HOME`/`ANDROID_HOME` defaults and adds the relevant SDK tool directories to `PATH`, but it cannot provision missing software. Its check reported no Java under `$HOME/.local/jdk-17` and no `sdkmanager` under `$HOME/Android/Sdk/cmdline-tools/latest/bin`.
 
 ## Build and device-test outcome
 
-The direct `./gradlew :app-tv:assembleDebug` attempt in this task stopped before Gradle could start because neither `JAVA_HOME` nor a `java` executable exists. `scripts/build-tv.sh` correctly requires JDK 17 and SDK Platform 35/Build Tools 35.0.0 and therefore cannot proceed in this host. Even with Java provisioned, this sandbox cannot fetch the wrapper distribution and Android/Maven dependencies from the hosts required by the project.
+The following commands were run in the repository after pulling the assigned branch:
+
+```text
+java -version                  -> command not found (127)
+javac -version                 -> command not found (127)
+sdkmanager --version           -> command not found (127)
+adb version                    -> command not found (127)
+./gradlew :app-tv:assembleDebug -> exit 1 before Gradle starts: JAVA_HOME is unset and java is not on PATH
+./scripts/build-tv.sh           -> exit 2: JDK 17 is required; SDK command-line tools are also absent
+```
 
 Therefore:
 
 - `:app-tv:assembleDebug` did **not** complete successfully.
-- JVM/Android unit tests, Android Lint, and a dependency resolution report were **not run**.
+- JVM/Android unit tests, Android Lint, and dependency resolution were **not run**.
 - No APK, `build-info.json`, or real emulator/device screenshot is present or claimed.
 - No emulator/AVD, ADB-connected Android TV, D-pad/Back run, or instrumentation test was available.
 - No build/test success flag or fabricated artifact has been produced.
 
-Source/resource syntax checks performed during the project work are not a substitute for Gradle compilation, lint, unit tests, installation, or TV testing. This checkout still needs the documented toolchain run on a machine that can access the required Gradle/Google/Maven repositories. Follow [`BUILD_AND_DELIVERY.md`](BUILD_AND_DELIVERY.md) for setup/build and [`EMULATOR_TESTING.md`](EMULATOR_TESTING.md) for TV validation.
+Source/resource syntax checks performed during the project work are not a substitute for Gradle compilation, lint, unit tests, installation, or TV testing. Completing the build requires a workspace with the official JDK 17, Android SDK 35/build tools/platform tools, and access to the required Gradle, Android, and Maven hosts. Follow [`BUILD_AND_DELIVERY.md`](BUILD_AND_DELIVERY.md) for setup/build and [`EMULATOR_TESTING.md`](EMULATOR_TESTING.md) for TV validation.
