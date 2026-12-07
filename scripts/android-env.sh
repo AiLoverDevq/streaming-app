@@ -37,6 +37,7 @@ _add_to_path() {
 }
 _add_to_path "$JAVA_HOME/bin"
 _add_to_path "$ANDROID_HOME/cmdline-tools/latest/bin"
+_add_to_path "$ANDROID_HOME/build-tools/35.0.0"
 _add_to_path "$ANDROID_HOME/platform-tools"
 _add_to_path "$ANDROID_HOME/emulator"
 export PATH
