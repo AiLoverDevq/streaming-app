@@ -1,7 +1,5 @@
 package com.vesper.feature.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,7 +48,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -134,23 +131,20 @@ private fun HomeContent(
     onPlaySample: (MediaItem) -> Unit,
     onOpenDetails: (MediaItem) -> Unit,
 ) {
-    var lastFocusedMediaId by rememberSaveable { mutableStateOf<String?>(null) }
     val playFocusRequester = remember { FocusRequester() }
     val configuration = LocalConfiguration.current
-    val heroHeight = (configuration.screenHeightDp.dp * 0.43f).coerceIn(270.dp, 360.dp)
-    val cardWidth = if (configuration.screenWidthDp >= 1400) 178.dp else 154.dp
+    val heroHeight = (configuration.screenHeightDp.dp * 0.46f).coerceIn(292.dp, 382.dp)
+    val cardWidth = if (configuration.screenWidthDp >= 1400) 184.dp else 166.dp
 
-    LaunchedEffect(feed.featured.id, lastFocusedMediaId) {
-        if (lastFocusedMediaId == null) {
-            withFrameNanos { }
-            playFocusRequester.requestFocus()
-        }
+    LaunchedEffect(feed.featured.id) {
+        withFrameNanos { }
+        playFocusRequester.requestFocus()
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 58.dp, end = 58.dp, top = 22.dp, bottom = 42.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = PaddingValues(start = 64.dp, end = 64.dp, top = 28.dp, bottom = 52.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         item(key = "header") {
             HomeHeader(profile = selectedProfile, onOpenProfiles = onOpenProfiles)
@@ -168,8 +162,6 @@ private fun HomeContent(
             MediaCarousel(
                 section = section,
                 cardWidth = cardWidth,
-                restoreFocusTo = lastFocusedMediaId,
-                onFocused = { lastFocusedMediaId = it },
                 onItemClick = onOpenDetails,
             )
         }
@@ -187,12 +179,15 @@ private fun HomeHeader(
     ) {
         VesperBrand()
         Spacer(Modifier.weight(1f))
-        Text(
-            text = "HOME",
-            style = MaterialTheme.typography.labelSmall,
-            color = VesperPalette.TextSecondary,
-        )
-        Spacer(Modifier.width(36.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("HOME", style = MaterialTheme.typography.labelLarge, color = VesperPalette.TextPrimary)
+            Text("MOVIES", style = MaterialTheme.typography.labelLarge, color = VesperPalette.TextSecondary)
+            Text("SERIES", style = MaterialTheme.typography.labelLarge, color = VesperPalette.TextSecondary)
+        }
+        Spacer(Modifier.width(34.dp))
         TvActionButton(
             text = "${profile.displayName}  ·  Profile",
             onClick = onOpenProfiles,
@@ -250,11 +245,16 @@ private fun FeatureSpotlight(
                 .background(
                     Brush.horizontalGradient(
                         0f to Color(0xF5080B10),
-                        0.47f to Color(0xD9080B10),
-                        0.78f to Color(0x4D080B10),
-                        1f to Color(0x15080B10),
+                        0.42f to Color(0xD9080B10),
+                        0.72f to Color(0x5A080B10),
+                        1f to Color(0x08080B10),
                     ),
                 ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0f to Color(0x12000000), 0.62f to Color.Transparent, 1f to Color(0x55000000))),
         )
         Column(
             modifier = Modifier
@@ -264,24 +264,30 @@ private fun FeatureSpotlight(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "LOCAL TEST MEDIA",
+                text = "VESPER ORIGINAL  ·  FEATURED",
                 style = MaterialTheme.typography.labelSmall,
                 color = VesperPalette.Accent,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Signals from\nthe North",
+                text = item.title,
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 46.sp),
                 color = VesperPalette.TextPrimary,
                 maxLines = 2,
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "A gentle, generated audio sample — ready to test playback, seeking and resume.",
+                text = item.synopsis,
                 style = MaterialTheme.typography.bodyMedium,
                 color = VesperPalette.TextSecondary,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}",
+                style = MaterialTheme.typography.labelSmall,
+                color = VesperPalette.TextPrimary.copy(alpha = 0.86f),
             )
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +301,7 @@ private fun FeatureSpotlight(
             }
         }
         Text(
-            text = "OFFLINE  ·  GENERATED",
+            text = "A VESPER COLLECTION",
             modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 24.dp, vertical = 20.dp),
             style = MaterialTheme.typography.labelSmall,
             color = Color(0xBFFFFFFF),
@@ -307,8 +313,6 @@ private fun FeatureSpotlight(
 private fun MediaCarousel(
     section: MediaSection,
     cardWidth: androidx.compose.ui.unit.Dp,
-    restoreFocusTo: String?,
-    onFocused: (String) -> Unit,
     onItemClick: (MediaItem) -> Unit,
 ) {
     Column {
@@ -316,20 +320,18 @@ private fun MediaCarousel(
             text = section.title,
             style = MaterialTheme.typography.titleLarge,
             color = VesperPalette.TextPrimary,
-            modifier = Modifier.padding(bottom = 2.dp),
+            modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
         )
         LazyRow(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxWidth().focusGroup(),
             contentPadding = PaddingValues(start = 2.dp, end = 18.dp, top = 10.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             items(items = section.items, key = { it.id }) { item ->
                 PosterCard(
                     item = item,
                     width = cardWidth,
-                    restoreFocus = restoreFocusTo == item.id,
-                    onFocused = { onFocused(item.id) },
                     onClick = { onItemClick(item) },
                 )
             }
@@ -341,35 +343,16 @@ private fun MediaCarousel(
 private fun PosterCard(
     item: MediaItem,
     width: androidx.compose.ui.unit.Dp,
-    restoreFocus: Boolean,
-    onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
     val requester = remember(item.id) { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.035f else 1f,
-        animationSpec = tween(durationMillis = 150),
-        label = "poster-focus-scale",
-    )
-
-    LaunchedEffect(restoreFocus) {
-        if (restoreFocus) {
-            withFrameNanos { }
-            requester.requestFocus()
-        }
-    }
-
     Box(
         modifier = Modifier
             .width(width)
-            .height(224.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .onFocusChanged { state ->
-                focused = state.isFocused
-                if (state.isFocused) onFocused()
-            }
+            .height(238.dp)
+            .onFocusChanged { state -> focused = state.isFocused }
             .focusRequester(requester)
             .clickable(role = Role.Button, onClick = onClick)
             .clip(shape)
@@ -377,7 +360,8 @@ private fun PosterCard(
                 width = if (focused) 3.dp else 1.dp,
                 color = if (focused) VesperPalette.Focus else Color(0xFF34414C),
                 shape = shape,
-            ),
+            )
+            .background(if (focused) VesperPalette.SurfaceRaised else Color.Transparent),
     ) {
         PosterArtwork(item.artworkStyle, modifier = Modifier.fillMaxSize(), cornerRadius = 18.dp)
         Column(

@@ -41,13 +41,20 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Download previously built Vesper APK
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the updated Vesper APK
         run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :app-tv:assembleDebug --stacktrace
           mkdir -p test-lab/base
-          gh release download vesper-lab-base --repo "$GITHUB_REPOSITORY" --pattern 'Vesper-TV-debug.apk' --dir test-lab/base
-          echo "6162afc4f40f1e4300f9104b956df52d44d84867c06ed6f26dd17684f56e747e  test-lab/base/Vesper-TV-debug.apk" | sha256sum -c -
+          cp app-tv/build/outputs/apk/debug/app-tv-debug.apk test-lab/base/Vesper-TV-debug.apk
+          sha256sum test-lab/base/Vesper-TV-debug.apk | tee test-lab/base/apk-sha256.txt
 
       - name: Enable KVM
         run: |
