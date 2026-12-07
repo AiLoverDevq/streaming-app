@@ -135,15 +135,9 @@ private fun HomeContent(
     onPlaySample: (MediaItem) -> Unit,
     onOpenDetails: (MediaItem) -> Unit,
 ) {
-    val playFocusRequester = remember { FocusRequester() }
     val configuration = LocalConfiguration.current
     val heroHeight = (configuration.screenHeightDp.dp * 0.39f).coerceIn(248.dp, 310.dp)
     val cardWidth = if (configuration.screenWidthDp >= 1400) 178.dp else 166.dp
-
-    LaunchedEffect(feed.featured.id) {
-        withFrameNanos { }
-        playFocusRequester.requestFocus()
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -157,7 +151,6 @@ private fun HomeContent(
             FeatureSpotlight(
                 item = feed.featured,
                 height = heroHeight,
-                playFocusRequester = playFocusRequester,
                 onPlay = { onPlaySample(feed.featured) },
                 onDetails = { onOpenDetails(feed.featured) },
             )
@@ -221,7 +214,6 @@ private fun VesperBrand() {
 private fun FeatureSpotlight(
     item: MediaItem,
     height: androidx.compose.ui.unit.Dp,
-    playFocusRequester: FocusRequester,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
 ) {
@@ -292,7 +284,6 @@ private fun FeatureSpotlight(
                     text = "Play sample",
                     onClick = onPlay,
                     primary = true,
-                    focusRequester = playFocusRequester,
                 )
                 TvActionButton(text = "Details", onClick = onDetails)
             }
