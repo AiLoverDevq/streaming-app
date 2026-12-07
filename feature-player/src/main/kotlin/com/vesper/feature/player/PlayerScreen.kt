@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Dialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,7 +129,10 @@ fun PlayerScreen(
                 )
                 when {
                     playback.isBuffering -> Text("Preparing sample…", color = VesperPalette.Accent)
-                    playback.errorMessage != null -> Text(playback.errorMessage, color = VesperPalette.Error)
+                    playback.errorMessage != null -> {
+                        val message = playback.errorMessage
+                        if (message != null) Text(message, color = VesperPalette.Error)
+                    }
                     playback.isPlaying -> Text("Playing generated sample", color = VesperPalette.Accent)
                     else -> Text("Ready · use the remote to play or seek", color = VesperPalette.TextSecondary)
                 }
