@@ -1,0 +1,136 @@
+name: Vesper Visual Lab
+
+on:
+  push:
+    branches:
+      - arena/f48d0070-streaming-app
+    paths:
+      - '.github/workflows/vesper-visual-lab.yml'
+      - '**/*.kt'
+      - '**/*.xml'
+      - '**/*.gradle*'
+      - 'gradle/**'
+      - 'gradlew'
+  workflow_dispatch:
+    inputs:
+      navigation_steps:
+        description: "Number of D-pad navigation steps to capture"
+        required: false
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vesper-visual-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tv-lab:
+    name: Android TV visual test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Vesper
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the updated Vesper APK
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :app-tv:assembleDebug --stacktrace
+          mkdir -p test-lab/base
+          cp app-tv/build/outputs/apk/debug/app-tv-debug.apk test-lab/base/Vesper-TV-debug.apk
+          sha256sum test-lab/base/Vesper-TV-debug.apk | tee test-lab/base/apk-sha256.txt
+
+      - name: Detect KVM availability
+        id: kvm
+        run: |
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "KVM unavailable on this runner; physical-device validation remains available."
+          fi
+
+      - name: Boot Android TV emulator and run visual checks
+        if: steps.kvm.outputs.available == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: android-tv
+          arch: x86
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 4G
+          emulator-boot-timeout: 900
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            mkdir -p test-lab/results
+            APK="test-lab/base/Vesper-TV-debug.apk"
+            adb wait-for-device
+            adb shell getprop ro.build.version.release | tee test-lab/results/android-version.txt
+            adb install -r "$APK"
+            adb shell am force-stop com.vesper.app.tv
+            adb shell monkey -p com.vesper.app.tv 1
+            sleep 15
+            adb exec-out screencap -p > test-lab/results/01-home.png
+            for key in 20 22 22 21; do
+              adb shell input keyevent "$key"
+              sleep 2
+              done
+            adb exec-out screencap -p > test-lab/results/02-navigation.png
+            STEPS="${{ inputs.navigation_steps }}"
+            if ! [[ "$STEPS" =~ ^[0-9]+$ ]]; then STEPS=4; fi
+            if [ "$STEPS" -gt 12 ]; then STEPS=12; fi
+            for i in $(seq 1 "$STEPS"); do
+              adb shell input keyevent 20
+              sleep 1
+            done
+            adb exec-out screencap -p > test-lab/results/03-navigation-sequence.png
+            adb shell input keyevent 4
+            sleep 2
+            adb exec-out screencap -p > test-lab/results/04-back.png
+            adb logcat -d -t 6000 > test-lab/results/logcat.txt
+            adb shell dumpsys activity activities > test-lab/results/activities.txt
+            sha256sum "$APK" > test-lab/results/apk-sha256.txt
+            echo "Vesper visual lab completed." | tee test-lab/results/result.txt
+
+      - name: Upload screenshots, logs and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-visual-lab-${{ github.run_number }}
+          path: |
+            test-lab/results/
+            test-lab/base/Vesper-TV-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          {
+            echo "## Vesper Visual Lab"
+            echo ""
+            echo "- Branch: \`${GITHUB_REF_NAME}\`"
+            echo "- Run: #${GITHUB_RUN_NUMBER}"
+            echo "- Screenshots and logs: artifact \`vesper-visual-lab-${GITHUB_RUN_NUMBER}\`"
+            echo "- Emulator: Android TV API 29"
+            echo "- APK source: Gradle build from the checked-out branch"
+          } >> "$GITHUB_STEP_SUMMARY"

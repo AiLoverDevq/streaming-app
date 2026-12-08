@@ -1,0 +1,15 @@
+# Gradle / Android build output
+.gradle/
+**/build/
+.kotlin/
+local.properties
+captures/
+artifacts/
+*.apk
+!releases/tv/app-debug.apk
+*.aab
+
+# IDE / operating system
+.idea/
+*.iml
+.DS_Store

@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Fetch the committed Vesper TV debug build, verify it, then adb install -r.
+set -euo pipefail
+
+REPO="${VESPER_REPO:-AiLoverDevq/streaming-app}"
+BRANCH="${VESPER_BRANCH:-arena/f48d0070-streaming-app}"
+EXPECTED_PACKAGE="${VESPER_PACKAGE_ID:-com.vesper.app.tv}"
+RAW_BASE="https://raw.githubusercontent.com/${REPO}/${BRANCH}"
+
+fail() {
+    echo "vesper-update: $*" >&2
+    exit 1
+}
+
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "VESPER_REPO must be owner/repository."
+[[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || fail "VESPER_BRANCH contains unsupported characters."
+case "$BRANCH" in
+    *..*|*//*|/*|*/) fail "VESPER_BRANCH is not a safe Git branch path." ;;
+esac
+[[ "$BRANCH" != "main" ]] || fail "refusing to install from main; set VESPER_BRANCH to the development branch."
+[[ "$EXPECTED_PACKAGE" =~ ^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$ ]] || fail "VESPER_PACKAGE_ID is not a valid Android application ID."
+
+for tool in curl jq sha256sum unzip adb; do
+    command -v "$tool" >/dev/null 2>&1 || fail "required command '$tool' is missing. In Termux run: pkg install curl jq coreutils unzip android-tools"
+done
+
+APK_ANALYZER="$(command -v apkanalyzer || true)"
+AAPT="$(command -v aapt || true)"
+if [[ -z "$AAPT" && -n "${ANDROID_HOME:-}" ]]; then
+    AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -perm -u+x 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+[[ -n "$APK_ANALYZER" || -n "$AAPT" ]] || fail "APK package verifier unavailable. Install Android Build Tools (aapt) or apkanalyzer; no APK will be installed."
+
+if [[ -n "${TMPDIR:-}" ]]; then
+    TMP_BASE="$TMPDIR"
+elif [[ -n "${PREFIX:-}" ]]; then
+    TMP_BASE="$PREFIX/tmp"
+else
+    TMP_BASE="/tmp"
+fi
+mkdir -p "$TMP_BASE"
+TMP_DIR="$(mktemp -d "${TMP_BASE%/}/vesper-update.XXXXXX")" || fail "could not create a temporary directory."
+trap 'rm -rf -- "$TMP_DIR"' EXIT HUP INT TERM
+
+GH_AUTHENTICATED=0
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    GH_AUTHENTICATED=1
+fi
+
+fetch_branch_file() {
+    local relative_path="$1"
+    local output_path="$2"
+    if [[ "$GH_AUTHENTICATED" == "1" ]]; then
+        local encoded_ref="${BRANCH//\//%2F}"
+        local endpoint="repos/${REPO}/contents/${relative_path}?ref=${encoded_ref}"
+        if ! gh api -H 'Accept: application/vnd.github.raw' "$endpoint" > "$output_path"; then
+            fail "GitHub CLI could not read ${relative_path} from ${BRANCH}; verify repository access with 'gh auth status'."
+        fi
+    else
+        local url="${RAW_BASE}/${relative_path}"
+        if ! curl --fail --silent --show-error --location --retry 2 --output "$output_path" "$url"; then
+            fail "could not fetch ${relative_path} from ${REPO}/${BRANCH}. For a private repo, install GitHub CLI and run 'gh auth login'; no token is embedded in this script."
+        fi
+    fi
+    [[ -s "$output_path" ]] || fail "downloaded ${relative_path} is empty."
+}
+
+fetch_branch_file "releases/tv/build-info.json" "$TMP_DIR/build-info.json"
+
+if ! jq -e \
+    --arg expected_branch "$BRANCH" \
+    --arg expected_package "$EXPECTED_PACKAGE" \
+    'type == "object"
+     and .metadata_version == 1
+     and .application_name == "Vesper"
+     and .application_id == $expected_package
+     and (.application_version | type == "string" and length > 0)
+     and (.version_code | type == "number" and floor == . and . > 0)
+     and .git_branch == $expected_branch
+     and (.commit_sha | type == "string" and test("^[0-9a-f]{40,64}$"))
+     and .commit_sha == .source_commit_sha
+     and .build_variant == "debug"
+     and .apk_filename == "app-debug.apk"
+     and .compilation_status == "success"
+     and .unit_test_status == "passed"
+     and .static_analysis_status == "passed"
+     and .static_analysis_tool == "Android Lint"
+     and .lint_status == "passed"
+     and .apk_signature_status == "verified"
+     and (.connected_instrumentation_test_status == "passed" or .connected_instrumentation_test_status == "not_run")
+     and (.emulator_test_status == "passed" or .emulator_test_status == "not_run")
+     and (.emulator_test_status != "passed" or .connected_instrumentation_test_status == "passed")
+     and (.compile_sdk == 35)
+     and (.build_tools_version == "35.0.0")
+     and (.jdk_version | type == "string" and (. == "17" or startswith("17.")))
+     and (.apk_size_bytes | type == "number" and floor == . and . > 0)
+     and (.apk_sha256 | type == "string" and test("^[0-9a-f]{64}$"))
+     and (.build_date_utc | type == "string" and length > 10)' \
+    "$TMP_DIR/build-info.json" >/dev/null; then
+    fail "build-info.json is malformed or does not identify a successful, tested Vesper build for ${BRANCH}."
+fi
+
+APK_URL="$(jq -r '.apk_download_url // empty' "$TMP_DIR/build-info.json")"
+DEFAULT_RAW_APK_URL="${RAW_BASE}/releases/tv/app-debug.apk"
+[[ -n "$APK_URL" ]] || fail "build-info.json does not declare apk_download_url."
+if [[ "$APK_URL" == "$DEFAULT_RAW_APK_URL" ]]; then
+    fetch_branch_file "releases/tv/app-debug.apk" "$TMP_DIR/app-debug.apk"
+elif [[ "$APK_URL" == "https://github.com/${REPO}/releases/download/"* && "$APK_URL" != *\?* && "$APK_URL" != *\#* ]]; then
+    if ! curl --fail --silent --show-error --location --retry 2 --output "$TMP_DIR/app-debug.apk" "$APK_URL"; then
+        fail "could not download the APK asset URL declared in build-info.json."
+    fi
+else
+    fail "APK download URL is outside the expected GitHub repository; refusing to follow it."
+fi
+
+[[ -s "$TMP_DIR/app-debug.apk" ]] || fail "APK download is empty; refusing installation."
+EXPECTED_SIZE="$(jq -r '.apk_size_bytes' "$TMP_DIR/build-info.json")"
+ACTUAL_SIZE="$(wc -c < "$TMP_DIR/app-debug.apk" | tr -d '[:space:]')"
+[[ "$ACTUAL_SIZE" == "$EXPECTED_SIZE" ]] || fail "APK size mismatch (metadata $EXPECTED_SIZE bytes, download $ACTUAL_SIZE bytes)."
+EXPECTED_SHA="$(jq -r '.apk_sha256' "$TMP_DIR/build-info.json")"
+ACTUAL_SHA="$(sha256sum "$TMP_DIR/app-debug.apk" | awk '{print $1}')"
+[[ "$ACTUAL_SHA" == "$EXPECTED_SHA" ]] || fail "APK SHA-256 mismatch; refusing installation."
+unzip -tqq "$TMP_DIR/app-debug.apk" >/dev/null || fail "APK ZIP integrity check failed; refusing installation."
+
+if [[ -n "$APK_ANALYZER" ]]; then
+    ACTUAL_PACKAGE="$("$APK_ANALYZER" manifest application-id "$TMP_DIR/app-debug.apk" 2>/dev/null || true)"
+else
+    BADGING="$("$AAPT" dump badging "$TMP_DIR/app-debug.apk" 2>/dev/null || true)"
+    ACTUAL_PACKAGE="$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+fi
+[[ "$ACTUAL_PACKAGE" == "$EXPECTED_PACKAGE" ]] || fail "APK package ID '${ACTUAL_PACKAGE:-unreadable}' does not match expected '${EXPECTED_PACKAGE}'."
+
+if command -v apksigner >/dev/null 2>&1; then
+    apksigner verify "$TMP_DIR/app-debug.apk" >/dev/null 2>&1 || fail "APK signature verification failed; refusing installation."
+fi
+
+DEVICE_ID="${VESPER_ADB_TARGET:-}"
+DEVICE_ROWS="$(adb devices | awk 'NR > 1 && NF >= 2 { print $1, $2 }')"
+if [[ -n "$DEVICE_ID" ]]; then
+    DEVICE_STATE="$(printf '%s\n' "$DEVICE_ROWS" | awk -v id="$DEVICE_ID" '$1 == id { print $2; exit }')"
+    [[ "$DEVICE_STATE" == "device" ]] || {
+        printf '%s\n' "ADB target '$DEVICE_ID' is not authorized/connected. Current devices:" "$DEVICE_ROWS" >&2
+        fail "pair/connect the Android TV as described in docs/TERMUX_SETUP.md."
+    }
+else
+    mapfile -t ONLINE_DEVICES < <(printf '%s\n' "$DEVICE_ROWS" | awk '$2 == "device" { print $1 }')
+    if (( ${#ONLINE_DEVICES[@]} == 0 )); then
+        printf 'ADB devices:\n%s\n' "${DEVICE_ROWS:-  (none)}" >&2
+        fail "no authorized TV is connected. Pair wireless ADB and run 'adb connect TV_IP:CONNECT_PORT'."
+    elif (( ${#ONLINE_DEVICES[@]} > 1 )); then
+        printf 'Multiple ADB devices are connected:\n%s\n' "${ONLINE_DEVICES[*]}" >&2
+        fail "set VESPER_ADB_TARGET to the TV serial/IP:port and retry."
+    fi
+    DEVICE_ID="${ONLINE_DEVICES[0]}"
+fi
+
+BUILD_COMMIT="$(jq -r '.commit_sha' "$TMP_DIR/build-info.json")"
+BUILD_DATE="$(jq -r '.build_date_utc' "$TMP_DIR/build-info.json")"
+printf 'Verified Vesper debug APK: branch=%s source_commit=%s built=%s size=%s bytes\n' \
+    "$BRANCH" "$BUILD_COMMIT" "$BUILD_DATE" "$ACTUAL_SIZE"
+echo "Installing on ADB device $DEVICE_ID with 'adb install -r -t' (existing app data is preserved)."
+if ! adb -s "$DEVICE_ID" install -r -t "$TMP_DIR/app-debug.apk"; then
+    fail "ADB install failed. App data was not removed. For INSTALL_FAILED_UPDATE_INCOMPATIBLE, use the same debug signing key; do not uninstall if you need to preserve data."
+fi
+INSTALLED_PATH="$(adb -s "$DEVICE_ID" shell pm path "$EXPECTED_PACKAGE" 2>/dev/null | tr -d '\r' | head -n 1)"
+[[ "$INSTALLED_PATH" == package:* ]] || fail "ADB reported install success but package manager cannot find $EXPECTED_PACKAGE."
+echo "Vesper updated successfully on $DEVICE_ID ($INSTALLED_PATH)."

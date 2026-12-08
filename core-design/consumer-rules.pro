@@ -1,0 +1,1 @@
+# No consumer-specific keep rules are required; all UI is statically referenced.
