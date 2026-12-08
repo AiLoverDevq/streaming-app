@@ -1,0 +1,28 @@
+---
+name: app-tv unit tests
+discover: find app-tv/src/test -type f -name '*Test.kt' -print | sort
+run: |
+  set --
+  for file in << test.atoms >>; do
+    package="$(sed -n 's/^package //p' "$file" | head -n 1)"
+    class="$(sed -nE 's/^class ([[:alnum:]_]+).*/\1/p' "$file" | head -n 1)"
+    test -n "$package" && test -n "$class"
+    set -- "$@" --tests "$package.$class"
+  done
+  ./gradlew --no-daemon :app-tv:testDebugUnitTest "$@"
+outputs:
+  junit-directory: app-tv/build/test-results/testDebugUnitTest
+---
+name: core-model unit tests
+discover: find core-model/src/test -type f -name '*Test.kt' -print | sort
+run: |
+  set --
+  for file in << test.atoms >>; do
+    package="$(sed -n 's/^package //p' "$file" | head -n 1)"
+    class="$(sed -nE 's/^class ([[:alnum:]_]+).*/\1/p' "$file" | head -n 1)"
+    test -n "$package" && test -n "$class"
+    set -- "$@" --tests "$package.$class"
+  done
+  ./gradlew --no-daemon :core-model:test "$@"
+outputs:
+  junit-directory: core-model/build/test-results/test

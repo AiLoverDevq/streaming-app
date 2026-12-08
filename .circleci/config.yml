@@ -1,0 +1,72 @@
+version: 2.1
+
+functions:
+  setup-java: github.com/circleci-functions/setup-java@v0.5.0
+
+jobs:
+  build-android-tv:
+    docker:
+      - image: cimg/base:stable
+    resource_class: medium
+    steps:
+      - checkout
+      - setup-java:
+          with:
+            distribution: temurin
+            java-version: "17"
+            cache-dependencies: gradle
+      - run:
+          name: Install Android SDK
+          command: |
+            set -euo pipefail
+            export ANDROID_HOME="$HOME/android-sdk"
+            export ANDROID_SDK_ROOT="$ANDROID_HOME"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip" -o /tmp/android-cmdline-tools.zip
+            unzip -q /tmp/android-cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            echo 'export ANDROID_HOME="$HOME/android-sdk"' >> "$BASH_ENV"
+            echo 'export ANDROID_SDK_ROOT="$ANDROID_HOME"' >> "$BASH_ENV"
+            echo 'export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"' >> "$BASH_ENV"
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+            sdkmanager --sdk_root="$ANDROID_HOME" --licenses < <(yes) >/dev/null
+            sdkmanager --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - run:
+          name: Build Android TV APK
+          command: |
+            chmod +x ./gradlew
+            ./gradlew --no-daemon :app-tv:assembleDebug
+      - run:
+          name: Check app-tv unit test suite
+          command: circleci testsuite doctor "app-tv unit tests"
+      - run:
+          name: Check core-model unit test suite
+          command: circleci testsuite doctor "core-model unit tests"
+      - run:
+          name: Run app-tv unit tests
+          command: circleci testsuite run "app-tv unit tests"
+      - run:
+          name: Run core-model unit tests
+          command: circleci testsuite run "core-model unit tests"
+      - store_test_results:
+          path: app-tv/build/test-results/testDebugUnitTest
+      - store_test_results:
+          path: core-model/build/test-results/test
+      - run:
+          name: Run Android Lint
+          command: |
+            ./gradlew --no-daemon \
+              :app-tv:lintDebug \
+              :core-database:lintDebug \
+              :core-design:lintDebug \
+              :core-player:lintDebug \
+              :feature-home:lintDebug \
+              :feature-player:lintDebug
+      - store_artifacts:
+          path: app-tv/build/outputs/apk/debug
+          destination: android-tv-apk
+
+workflows:
+  android-tv:
+    jobs:
+      - build-android-tv
