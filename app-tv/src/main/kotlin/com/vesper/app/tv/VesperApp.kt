@@ -1,5 +1,6 @@
 package com.vesper.app.tv
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,47 +17,78 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vesper.core.design.components.TvActionButton
 import com.vesper.core.design.theme.VesperPalette
 import com.vesper.core.design.theme.VesperTheme
 import com.vesper.core.model.ArtworkStyle
+import com.vesper.core.model.HomeFeed
+import com.vesper.core.model.MediaItem
 import com.vesper.core.player.PlaybackRequest
 import com.vesper.feature.home.HomeScreen
+import com.vesper.feature.home.HomeUiState
 import com.vesper.feature.home.HomeViewModel
 import com.vesper.feature.home.HomeViewModelFactory
+import com.vesper.feature.home.MediaDetailsScreen
 import com.vesper.feature.player.PlayerScreen
 import com.vesper.feature.player.PlayerViewModel
 import com.vesper.feature.player.PlayerViewModelFactory
 
-private const val ROUTE_HOME = "home"
-private const val ROUTE_PLAYER = "player"
-
 @Composable
 fun VesperApp(container: AppContainer) {
-    var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
-    var selectedMediaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var navigation by rememberSaveable(stateSaver = AppNavigationStateSaver) {
+        mutableStateOf(AppNavigationState())
+    }
     val stateHolder = rememberSaveableStateHolder()
     val homeViewModel: HomeViewModel = viewModel(
         factory = remember(container) { HomeViewModelFactory(container.library, container.preferences) },
     )
+    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
     VesperTheme {
-        when (route) {
-            ROUTE_HOME -> stateHolder.SaveableStateProvider(key = ROUTE_HOME) {
+        when (val route = navigation.current) {
+            AppRoute.Home -> stateHolder.SaveableStateProvider(key = "home") {
                 HomeScreen(
                     viewModel = homeViewModel,
                     onPlaySample = { media ->
-                        if (media.id == "local-sample") {
-                            selectedMediaId = media.id
-                            route = ROUTE_PLAYER
+                        if (playbackRequestFor(media.id) != null) {
+                            navigation = navigation.navigate(AppRoute.Player(media.id))
                         }
+                    },
+                    onOpenDetails = { media, rowId ->
+                        navigation = navigation.navigate(
+                            AppRoute.Details(
+                                mediaId = media.id,
+                                originRowId = rowId,
+                                originMediaId = media.id,
+                            ),
+                        )
                     },
                 )
             }
-            ROUTE_PLAYER -> {
-                val mediaId = selectedMediaId
-                val request = remember(mediaId) { playbackRequestFor(mediaId) }
+
+            is AppRoute.Details -> {
+                val item = homeState.findMedia(route.mediaId)
+                if (item == null) {
+                    MissingRouteScreen(
+                        message = "This title is no longer available in the local library.",
+                        onBack = { navigation = navigation.back() },
+                    )
+                } else {
+                    BackHandler { navigation = navigation.back() }
+                    MediaDetailsScreen(
+                        item = item,
+                        playable = playbackRequestFor(item.id) != null,
+                        onBack = { navigation = navigation.back() },
+                        onPlay = { navigation = navigation.navigate(AppRoute.Player(item.id)) },
+                        onFavorite = { homeViewModel.setFavorite(item.id, !item.isFavorite) },
+                    )
+                }
+            }
+
+            is AppRoute.Player -> {
+                val request = remember(route.mediaId) { playbackRequestFor(route.mediaId) }
                 if (request != null) {
                     val playerViewModel: PlayerViewModel = viewModel(
                         factory = remember(container) {
@@ -70,35 +102,42 @@ fun VesperApp(container: AppContainer) {
                     PlayerScreen(
                         request = request,
                         viewModel = playerViewModel,
-                        onBack = {
-                            selectedMediaId = null
-                            route = ROUTE_HOME
-                        },
+                        onBack = { navigation = navigation.back() },
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(VesperPalette.Background),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(32.dp),
-                        ) {
-                            androidx.compose.material3.Text(
-                                "No local sample is selected.",
-                                color = VesperPalette.TextPrimary,
-                            )
-                            TvActionButton(
-                                text = "Return home",
-                                primary = true,
-                                onClick = { route = ROUTE_HOME },
-                            )
-                        }
-                    }
+                    MissingRouteScreen(
+                        message = "Playback is not available for this title.",
+                        onBack = { navigation = navigation.back() },
+                    )
                 }
             }
-            else -> Unit
+        }
+    }
+}
+
+private fun HomeUiState.findMedia(mediaId: String): MediaItem? = when (this) {
+    HomeUiState.Loading -> null
+    is HomeUiState.Error -> null
+    is HomeUiState.Content -> feed.findMedia(mediaId)
+}
+
+private fun HomeFeed.findMedia(mediaId: String): MediaItem? =
+    (listOf(featured) + sections.flatMap { it.items }).firstOrNull { it.id == mediaId }
+
+@Composable
+private fun MissingRouteScreen(message: String, onBack: () -> Unit) {
+    BackHandler { onBack() }
+    Box(
+        modifier = Modifier.fillMaxSize().background(VesperPalette.Background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(32.dp),
+        ) {
+            androidx.compose.material3.Text(message, color = VesperPalette.TextPrimary)
+            TvActionButton(text = "Go back", primary = true, onClick = onBack)
         }
     }
 }

@@ -215,6 +215,7 @@ class Media3PlaybackEngine(context: Context) : PlaybackEngine {
             bufferedPositionMs = exoPlayer.bufferedPosition.coerceAtLeast(0L),
             isPlaying = exoPlayer.isPlaying,
             isBuffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
+            isEnded = exoPlayer.playbackState == Player.STATE_ENDED,
             errorMessage = lastError,
         )
     }

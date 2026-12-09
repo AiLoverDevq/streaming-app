@@ -69,10 +69,11 @@ import com.vesper.core.model.ProfileSummary
 fun HomeScreen(
     viewModel: HomeViewModel,
     onPlaySample: (MediaItem) -> Unit,
+    onOpenDetails: (MediaItem, String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showProfilePicker by remember { mutableStateOf(false) }
-    var selectedDetails by remember { mutableStateOf<MediaItem?>(null) }
+    var selectedDestination by rememberSaveable { mutableStateOf("discover") }
 
     Box(
         modifier = Modifier
@@ -96,7 +97,9 @@ fun HomeScreen(
                     ?: state.profiles.first(),
                 onOpenProfiles = { showProfilePicker = true },
                 onPlaySample = onPlaySample,
-                onOpenDetails = { selectedDetails = it },
+                onOpenDetails = onOpenDetails,
+                selectedDestination = selectedDestination,
+                onSelectDestination = { selectedDestination = it },
             )
         }
     }
@@ -114,16 +117,6 @@ fun HomeScreen(
         )
     }
 
-    selectedDetails?.let { item ->
-        MediaDetailsDialog(
-            item = item,
-            onFavorite = {
-                viewModel.setFavorite(item.id, !item.isFavorite)
-                selectedDetails = item.copy(isFavorite = !item.isFavorite)
-            },
-            onDismiss = { selectedDetails = null },
-        )
-    }
 }
 
 @Composable
@@ -132,7 +125,9 @@ private fun HomeContent(
     selectedProfile: ProfileSummary,
     onOpenProfiles: () -> Unit,
     onPlaySample: (MediaItem) -> Unit,
-    onOpenDetails: (MediaItem) -> Unit,
+    onOpenDetails: (MediaItem, String) -> Unit,
+    selectedDestination: String,
+    onSelectDestination: (String) -> Unit,
 ) {
     var lastFocusedMediaId by rememberSaveable { mutableStateOf<String?>(null) }
     val playFocusRequester = remember { FocusRequester() }
@@ -140,8 +135,8 @@ private fun HomeContent(
     val heroHeight = (configuration.screenHeightDp.dp * 0.43f).coerceIn(270.dp, 360.dp)
     val cardWidth = if (configuration.screenWidthDp >= 1400) 178.dp else 154.dp
 
-    LaunchedEffect(feed.featured.id, lastFocusedMediaId) {
-        if (lastFocusedMediaId == null) {
+    LaunchedEffect(feed.featured.id, lastFocusedMediaId, selectedDestination) {
+        if (selectedDestination == "discover" && lastFocusedMediaId == null) {
             withFrameNanos { }
             playFocusRequester.requestFocus()
         }
@@ -153,25 +148,65 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         item(key = "header") {
-            HomeHeader(profile = selectedProfile, onOpenProfiles = onOpenProfiles)
-        }
-        item(key = "featured") {
-            FeatureSpotlight(
-                item = feed.featured,
-                height = heroHeight,
-                playFocusRequester = playFocusRequester,
-                onPlay = { onPlaySample(feed.featured) },
-                onDetails = { onOpenDetails(feed.featured) },
+            HomeHeader(
+                profile = selectedProfile,
+                selectedDestination = selectedDestination,
+                onSelectDestination = onSelectDestination,
+                onOpenProfiles = onOpenProfiles,
             )
         }
-        items(items = feed.sections, key = { it.id }) { section ->
-            MediaCarousel(
-                section = section,
-                cardWidth = cardWidth,
-                restoreFocusTo = lastFocusedMediaId,
-                onFocused = { lastFocusedMediaId = it },
-                onItemClick = onOpenDetails,
-            )
+        if (selectedDestination == "discover") {
+            item(key = "featured") {
+                FeatureSpotlight(
+                    item = feed.featured,
+                    height = heroHeight,
+                    playFocusRequester = playFocusRequester,
+                    onPlay = { onPlaySample(feed.featured) },
+                    onDetails = { onOpenDetails(feed.featured, "featured") },
+                )
+            }
+            items(items = feed.sections, key = { it.id }) { section ->
+                MediaCarousel(
+                    section = section,
+                    cardWidth = cardWidth,
+                    restoreFocusTo = lastFocusedMediaId,
+                    onFocused = { lastFocusedMediaId = it },
+                    onItemClick = { item -> onOpenDetails(item, section.id) },
+                )
+            }
+        } else {
+            val savedItems = (listOf(feed.featured) + feed.sections.flatMap { it.items })
+                .distinctBy { it.id }
+                .filter { it.isFavorite }
+            item(key = "my-list-heading") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("My List", style = MaterialTheme.typography.headlineLarge, color = VesperPalette.TextPrimary)
+                    Text("Titles saved on this device", color = VesperPalette.TextSecondary)
+                }
+            }
+            if (savedItems.isEmpty()) {
+                item(key = "my-list-empty") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("Your list is empty", style = MaterialTheme.typography.titleLarge, color = VesperPalette.TextPrimary)
+                        Text("Open a title and choose Add to My List to save it here.", color = VesperPalette.TextSecondary)
+                        TvActionButton("Explore titles", onClick = { onSelectDestination("discover") }, primary = true)
+                    }
+                }
+            } else {
+                item(key = "my-list-shelf") {
+                    MediaCarousel(
+                        section = MediaSection("my-list", "Saved titles", savedItems),
+                        cardWidth = cardWidth,
+                        restoreFocusTo = lastFocusedMediaId,
+                        onFocused = { lastFocusedMediaId = it },
+                        onItemClick = { item -> onOpenDetails(item, "my-list") },
+                    )
+                }
+            }
         }
     }
 }
@@ -179,6 +214,8 @@ private fun HomeContent(
 @Composable
 private fun HomeHeader(
     profile: ProfileSummary,
+    selectedDestination: String,
+    onSelectDestination: (String) -> Unit,
     onOpenProfiles: () -> Unit,
 ) {
     Row(
@@ -187,14 +224,20 @@ private fun HomeHeader(
     ) {
         VesperBrand()
         Spacer(Modifier.weight(1f))
-        Text(
-            text = "HOME",
-            style = MaterialTheme.typography.labelSmall,
-            color = VesperPalette.TextSecondary,
-        )
-        Spacer(Modifier.width(36.dp))
         TvActionButton(
-            text = "${profile.displayName}  ·  Profile",
+            text = "Discover",
+            onClick = { onSelectDestination("discover") },
+            primary = selectedDestination == "discover",
+        )
+        Spacer(Modifier.width(8.dp))
+        TvActionButton(
+            text = "My List",
+            onClick = { onSelectDestination("my-list") },
+            primary = selectedDestination == "my-list",
+        )
+        Spacer(Modifier.width(20.dp))
+        TvActionButton(
+            text = profile.displayName + "  ·  Profile",
             onClick = onOpenProfiles,
             primary = false,
         )
@@ -270,14 +313,14 @@ private fun FeatureSpotlight(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Signals from\nthe North",
+                text = item.title,
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 46.sp),
                 color = VesperPalette.TextPrimary,
                 maxLines = 2,
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "A gentle, generated audio sample — ready to test playback, seeking and resume.",
+                text = item.synopsis,
                 style = MaterialTheme.typography.bodyMedium,
                 color = VesperPalette.TextSecondary,
                 maxLines = 2,
@@ -311,6 +354,7 @@ private fun MediaCarousel(
     onFocused: (String) -> Unit,
     onItemClick: (MediaItem) -> Unit,
 ) {
+    val isContinueWatching = section.id == "continue-watching"
     Column {
         Text(
             text = section.title,
@@ -327,7 +371,8 @@ private fun MediaCarousel(
             items(items = section.items, key = { it.id }) { item ->
                 PosterCard(
                     item = item,
-                    width = cardWidth,
+                    width = if (isContinueWatching) 280.dp else cardWidth,
+                    height = if (isContinueWatching) 158.dp else 224.dp,
                     restoreFocus = restoreFocusTo == item.id,
                     onFocused = { onFocused(item.id) },
                     onClick = { onItemClick(item) },
@@ -341,6 +386,7 @@ private fun MediaCarousel(
 private fun PosterCard(
     item: MediaItem,
     width: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp,
     restoreFocus: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -349,8 +395,8 @@ private fun PosterCard(
     val requester = remember(item.id) { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.035f else 1f,
-        animationSpec = tween(durationMillis = 150),
+        targetValue = if (focused) 1.05f else 1f,
+        animationSpec = tween(durationMillis = 180),
         label = "poster-focus-scale",
     )
 
@@ -364,7 +410,7 @@ private fun PosterCard(
     Box(
         modifier = Modifier
             .width(width)
-            .height(224.dp)
+            .height(height)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged { state ->
                 focused = state.isFocused
@@ -442,7 +488,7 @@ private fun ProfilePickerDialog(
                         onClick = { onSelect(profile) },
                         modifier = Modifier.fillMaxWidth(),
                         primary = profile.id == selectedProfileId,
-                        focusRequester = if (index == 0) firstFocusRequester else null,
+                        focusRequester = if (profile.id == selectedProfileId) firstFocusRequester else null,
                     )
                 }
             }
@@ -451,55 +497,89 @@ private fun ProfilePickerDialog(
 }
 
 @Composable
-private fun MediaDetailsDialog(
+fun MediaDetailsScreen(
     item: MediaItem,
+    playable: Boolean,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
     onFavorite: () -> Unit,
-    onDismiss: () -> Unit,
 ) {
-    val closeFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(item.id) {
+    val playFocusRequester = remember { FocusRequester() }
+    val favoriteFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(item.id, playable) {
         withFrameNanos { }
-        closeFocusRequester.requestFocus()
+        if (playable) playFocusRequester.requestFocus() else favoriteFocusRequester.requestFocus()
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = VesperPalette.Surface,
-            border = BorderStroke(1.dp, VesperPalette.Divider),
+    Box(modifier = Modifier.fillMaxSize().background(VesperPalette.Background)) {
+        PosterArtwork(item.artworkStyle, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp)
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color(0xF5080B10),
+                    0.62f to Color(0xE6080B10),
+                    1f to Color(0x66080B10),
+                ),
+            ),
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TvActionButton(text = "‹  Back", onClick = onBack)
+                Spacer(Modifier.weight(1f))
+                Text("TITLE DETAILS", style = MaterialTheme.typography.labelSmall, color = VesperPalette.Accent)
+            }
             Row(
-                modifier = Modifier.widthIn(min = 560.dp, max = 760.dp).padding(28.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(36.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PosterArtwork(
                     style = item.artworkStyle,
-                    modifier = Modifier.width(142.dp).height(202.dp),
-                    cornerRadius = 16.dp,
+                    modifier = Modifier.width(230.dp).height(326.dp),
+                    cornerRadius = 20.dp,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineLarge)
+                Column(
+                    modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(item.title, style = MaterialTheme.typography.displayLarge, color = VesperPalette.TextPrimary)
                     Text(
-                        "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}",
+                        "${item.year}  ·  ${item.genre}  ·  ${item.maturityRating}  ·  ${item.durationMinutes} min",
                         style = MaterialTheme.typography.labelLarge,
                         color = VesperPalette.Accent,
                     )
-                    Text(item.synopsis, color = VesperPalette.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(item.tagline, style = MaterialTheme.typography.titleMedium, color = VesperPalette.TextPrimary)
                     Text(
-                        "Fictional browse-only artwork. The featured local sample is the only playable media in this foundation.",
+                        item.synopsis,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = VesperPalette.TextSecondary,
-                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        TvActionButton(
-                            text = if (item.isFavorite) "Remove favorite" else "Add to favorites",
-                            onClick = onFavorite,
+                    if (playable) {
+                        Text("Generated local audio · available offline", color = VesperPalette.TextSecondary)
+                    } else {
+                        Text(
+                            "Playback is not available for this browse-only title in this local build.",
+                            color = VesperPalette.TextSecondary,
                         )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (playable) {
+                            TvActionButton(
+                                text = "Play local sample",
+                                onClick = onPlay,
+                                primary = true,
+                                focusRequester = playFocusRequester,
+                            )
+                        }
                         TvActionButton(
-                            text = "Close",
-                            onClick = onDismiss,
-                            primary = true,
-                            focusRequester = closeFocusRequester,
+                            text = if (item.isFavorite) "Remove from My List" else "Add to My List",
+                            onClick = onFavorite,
+                            primary = !playable,
+                            focusRequester = if (playable) null else favoriteFocusRequester,
                         )
                     }
                 }

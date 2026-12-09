@@ -134,6 +134,7 @@ fun PlayerScreen(
                         if (message != null) Text(message, color = VesperPalette.Error)
                     }
                     playback.isPlaying -> Text("Playing generated sample", color = VesperPalette.Accent)
+                    playback.isEnded -> Text("Sample complete · press Play to listen again", color = VesperPalette.TextSecondary)
                     else -> Text("Ready · use the remote to play or seek", color = VesperPalette.TextSecondary)
                 }
                 SeekBar(snapshot = playback, viewModel = viewModel)
